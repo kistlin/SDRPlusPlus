@@ -238,7 +238,7 @@ namespace backend {
             glfwPollEvents();
 
             beginFrame();
-            
+
             if (_maximized != maximized) {
                 _maximized = maximized;
                 core::configManager.acquire();

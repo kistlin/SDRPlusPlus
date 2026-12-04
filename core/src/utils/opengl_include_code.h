@@ -4,7 +4,8 @@
 #include <windows.h>
 #include <GL/gl.h>
 #elif defined(__APPLE__)
-#include <OpenGL/gl.h>
+//#include <OpenGL/gl.h>
+#include <gl.h>
 #elif defined(__ANDROID__)
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>

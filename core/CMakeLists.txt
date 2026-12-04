@@ -121,6 +121,7 @@ elseif (ANDROID)
 else()
     find_package(PkgConfig)
     find_package(OpenGL REQUIRED)
+    target_link_libraries(sdrpp_core PUBLIC OpenGL::GL)
 
     pkg_check_modules(FFTW3 REQUIRED fftw3f)
     pkg_check_modules(VOLK REQUIRED volk)

@@ -118,7 +118,7 @@ private:
 
         ImGui::SetNextItemWidth(menuWidth);
         if (ImGui::Combo(CONCAT("##_uhd_dev_sel_", deviceName), &_this->deviceIndex, concatenatedDeviceList.c_str())) {
-            flog::debug("selected device index is {0}", _this->deviceIndex);
+            flog::debug("selected device index is {0}", std::to_string(_this->deviceIndex));
             openUHDDevice(ctx);
             config.acquire();
             config.conf[DEVICE_FIELD] = _this->devices.at(_this->deviceIndex).serial();

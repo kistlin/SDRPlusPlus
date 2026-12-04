@@ -34,7 +34,7 @@ public:
         }
 
         const size_t rxChannelCount = getRxChannelCount();
-        flog::debug("UHD: device has {0} rx channels", rxChannelCount);
+        flog::debug("UHD: device has {0} rx channels", std::to_string(rxChannelCount));
 
         bandwidthRanges.clear();
         frequencyRanges.clear();
@@ -60,7 +60,7 @@ public:
             flog::info("gain range from {0} to {1}", gainRanges[channelIndex].start(), gainRanges[channelIndex].stop());
             flog::info("sample rate range from {0} to {1}", sampleRateRanges[channelIndex].start(), sampleRateRanges[channelIndex].stop());
             flog::info("dc offset range from {0} to {1}", dcOffsetRanges[channelIndex].start(), dcOffsetRanges[channelIndex].stop());
-            flog::info("available antennas {0}", antennas.size());
+            flog::info("available antennas {0}", std::to_string(antennas.size()));
             for (const auto& antenna : antennas) {
                 flog::info("    {0}", antenna);
             }
@@ -108,7 +108,7 @@ public:
                 currentChannelIndex = std::clamp<size_t>(channel_index, 0, rxChannels - 1);
             }
             else {
-                flog::error("UHD: channel index {0} is not between 0 and {1}", channel_index, rxChannels - 1);
+                flog::error("UHD: channel index {0} is not between 0 and {1}", std::to_string(channel_index), std::to_string(rxChannels - 1));
             }
         }
     }
@@ -300,7 +300,7 @@ private:
         uhd::rx_metadata_t md;
         // allocate buffer to receive with samples
         const size_t maxNumberOfSamples = std::min<size_t>(STREAM_BUFFER_SIZE, rxStream->get_max_num_samps());
-        flog::debug("UHD: preparing buffer for up to {0} samples", maxNumberOfSamples);
+        flog::debug("UHD: preparing buffer for up to {0} samples", std::to_string(maxNumberOfSamples));
         double receiveTimeout = 1.5;
 
         while (receiving) {

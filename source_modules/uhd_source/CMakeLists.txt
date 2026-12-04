@@ -21,14 +21,12 @@ else ()
     target_compile_options(${PROJECT_NAME} PRIVATE -O3 -std=c++17)
 endif ()
 
-if (MSVC)
-    find_package(UHD)
-    target_include_directories(${PROJECT_NAME} PRIVATE ${UHD_INCLUDE_DIRS})
-    target_link_libraries(${PROJECT_NAME} PRIVATE ${UHD_LIBRARIES})
-else (MSVC)
-    find_package(UHD)
-    target_link_libraries(${PROJECT_NAME} PRIVATE uhd)
-endif ()
+# Locate with -DUHD_ROOT=<install prefix> if not in a default location.
+# UHD's config only provides UHD_INCLUDE_DIRS/UHD_LIBRARIES (no imported target)
+# and does not add Boost headers, hence UHD_BOOST_INCLUDE_DIR.
+find_package(UHD REQUIRED)
+target_include_directories(${PROJECT_NAME} PRIVATE ${UHD_INCLUDE_DIRS} ${UHD_BOOST_INCLUDE_DIR})
+target_link_libraries(${PROJECT_NAME} PRIVATE ${UHD_LIBRARIES})
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
         COMMENT "Copy $<TARGET_FILE_NAME:${PROJECT_NAME}> to $<TARGET_FILE_DIR:sdrpp>/modules"
