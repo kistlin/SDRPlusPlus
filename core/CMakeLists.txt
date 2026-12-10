@@ -45,7 +45,7 @@ if (OPT_BACKEND_GLFW)
     target_include_directories(sdrpp_core PUBLIC "backends/glfw")
     target_include_directories(sdrpp_core PUBLIC "backends/glfw/imgui")
 
-    if (MSVC)
+    if (MSVC OR VCPKG_TOOLCHAIN)
         # GLFW3
         find_package(glfw3 CONFIG REQUIRED)
         target_link_libraries(sdrpp_core PUBLIC glfw)
@@ -118,6 +118,27 @@ elseif (ANDROID)
         GLESv3
         log
     )
+elseif (VCPKG_TOOLCHAIN)
+    # Dependencies provided by vcpkg (see vcpkg.json). Use their CMake packages,
+    # since the pkg-config files of static libraries lack their private link
+    # dependencies (e.g. macOS frameworks).
+    find_package(OpenGL REQUIRED)
+    target_link_libraries(sdrpp_core PUBLIC OpenGL::GL)
+
+    find_package(FFTW3f CONFIG REQUIRED)
+    find_package(Volk CONFIG REQUIRED)
+    find_package(zstd CONFIG REQUIRED)
+    target_link_libraries(sdrpp_core PUBLIC FFTW3::fftw3f Volk::volk zstd::libzstd)
+
+    if (NOT USE_INTERNAL_LIBCORRECT)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(CORRECT REQUIRED IMPORTED_TARGET libcorrect)
+        target_link_libraries(sdrpp_core PUBLIC PkgConfig::CORRECT)
+    endif (NOT USE_INTERNAL_LIBCORRECT)
+
+    if (${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+        target_link_libraries(sdrpp_core PUBLIC stdc++fs)
+    endif ()
 else()
     find_package(PkgConfig)
     find_package(OpenGL REQUIRED)

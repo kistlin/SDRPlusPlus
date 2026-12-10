@@ -8,9 +8,14 @@ include(${SDRPP_MODULE_CMAKE})
 # Locate with -DUHD_ROOT=<install prefix> if not in a default location.
 # UHD's config only provides UHD_INCLUDE_DIRS/UHD_LIBRARIES (no imported target)
 # and does not add Boost headers, hence UHD_BOOST_INCLUDE_DIR.
-find_package(UHD REQUIRED)
-target_include_directories(${PROJECT_NAME} PRIVATE ${UHD_INCLUDE_DIRS} ${UHD_BOOST_INCLUDE_DIR})
-target_link_libraries(${PROJECT_NAME} PRIVATE ${UHD_LIBRARIES})
+if (TARGET UHD::uhd)
+    # UHD built as part of SDR++ (SDRPP_BUILD_UHD, see cmake/uhd.cmake)
+    target_link_libraries(${PROJECT_NAME} PRIVATE UHD::uhd)
+else ()
+    find_package(UHD REQUIRED)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${UHD_INCLUDE_DIRS} ${UHD_BOOST_INCLUDE_DIR})
+    target_link_libraries(${PROJECT_NAME} PRIVATE ${UHD_LIBRARIES})
+endif ()
 
 if (CMAKE_BUILD_TYPE STREQUAL "Debug")
     add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD

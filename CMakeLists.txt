@@ -78,6 +78,7 @@ option(OPT_BUILD_SCHEDULER "Build the scheduler" OFF)
 option(USE_INTERNAL_LIBCORRECT "Use an internal version of libcorrect" ON)
 option(USE_BUNDLE_DEFAULTS "Set the default resource and module directories to the right ones for a MacOS .app" OFF)
 option(COPY_MSVC_REDISTRIBUTABLES "Copy over the Visual C++ Redistributable" OFF)
+option(SDRPP_BUILD_UHD "Build UHD from git as part of SDR++ for the USRP/UHD sources (see cmake/uhd.cmake)" OFF)
 
 # Module cmake path
 set(SDRPP_MODULE_CMAKE "${CMAKE_SOURCE_DIR}/sdrpp_module.cmake")
@@ -130,6 +131,10 @@ endif (ANDROID)
 
 # Core of SDR++
 add_subdirectory("core")
+
+if (SDRPP_BUILD_UHD)
+include("${CMAKE_SOURCE_DIR}/cmake/uhd.cmake")
+endif (SDRPP_BUILD_UHD)
 
 # Source modules
 if (OPT_BUILD_AIRSPY_SOURCE)
@@ -413,6 +418,11 @@ endif ()
 
 if (${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     add_custom_target(do_always ALL cp \"$<TARGET_FILE_DIR:sdrpp_core>/libsdrpp_core.dylib\" \"$<TARGET_FILE_DIR:sdrpp>\")
+endif ()
+
+# macOS app bundle (SDR++.app)
+if (APPLE AND USE_BUNDLE_DEFAULTS)
+    include("${CMAKE_SOURCE_DIR}/macos/app_bundle.cmake")
 endif ()
 
 # cmake .. "-DCMAKE_TOOLCHAIN_FILE=C:/dev/vcpkg/scripts/buildsystems/vcpkg.cmake" -DOPT_BUILD_BLADERF_SOURCE=ON -DOPT_BUILD_LIMESDR_SOURCE=ON -DOPT_BUILD_SDRPLAY_SOURCE=ON -DOPT_BUILD_M17_DECODER=ON -DOPT_BUILD_SCANNER=ON -DOPT_BUILD_SCHEDULER=ON -DOPT_BUILD_USRP_SOURCE=ON -DOPT_BUILD_PAGER_DECODER=ON

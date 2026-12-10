@@ -1,0 +1,45 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "builtin-baseline": "c36b16e186507d561b18f6034d98639ec123cfda",
+  "dependencies": [
+    "fftw3",
+    "glfw3",
+    "gnuradio-volk",
+    "rtaudio",
+    "zstd"
+  ],
+  "features": {
+    "uhd": {
+      "description": "Dependencies of UHD, which is built from source by cmake/uhd.cmake",
+      "dependencies": [
+        "libusb",
+        "boost-algorithm",
+        "boost-asio",
+        "boost-bind",
+        "boost-circular-buffer",
+        "boost-config",
+        "boost-core",
+        "boost-date-time",
+        "boost-dll",
+        "boost-dynamic-bitset",
+        "boost-filesystem",
+        "boost-format",
+        "boost-functional",
+        "boost-graph",
+        "boost-lockfree",
+        "boost-optional",
+        "boost-program-options",
+        "boost-property-map",
+        "boost-property-tree",
+        "boost-range",
+        "boost-serialization",
+        "boost-smart-ptr",
+        "boost-system",
+        "boost-thread",
+        "boost-tokenizer",
+        "boost-units",
+        "boost-utility"
+      ]
+    }
+  }
+}

@@ -1,6 +1,7 @@
 #include <server.h>
 #include "imgui.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <gui/main_window.h>
 #include <gui/style.h>
 #include <gui/gui.h>
@@ -65,6 +66,12 @@ int sdrpp_main(int argc, char* argv[]) {
     // If this is a MacOS .app, CD to the correct directory
     auto execPath = std::filesystem::absolute(argv[0]);
     chdir(execPath.parent_path().string().c_str());
+
+    // Let UHD use the FPGA/firmware images shipped in the bundle, unless overridden
+    auto uhdImagesDir = execPath.parent_path().parent_path() / "Resources" / "uhd" / "images";
+    if (std::filesystem::is_directory(uhdImagesDir)) {
+        setenv("UHD_IMAGES_DIR", uhdImagesDir.string().c_str(), 0);
+    }
 #endif
 
     // Define command line options and parse arguments
