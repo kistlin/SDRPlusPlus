@@ -14,8 +14,11 @@
 
 #include <utils/flog.h>
 
+#include <condition_variable>
+#include <mutex>
 #include <string>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #define CONCAT(a, b) ((std::string(a) + b).c_str())
@@ -57,24 +60,9 @@ public:
         sourceHandler.tuneHandler = &UHDSourceModule::tuneHandler;
         sourceHandler.stream = &stream;
 
-        findUHDDevices();
-
-        config.acquire();
-        const std::string lastUsedDevice = config.conf[DEVICE_FIELD];
-        config.release();
-
-        const Device& device = devices.getDeviceBySerial(lastUsedDevice);
-        if (device.isValid()) {
-            flog::debug("device {0} is valid", device.serial());
-            deviceIndex = devices.getDeviceIndexBySerial(device.serial());
-            openUHDDevice(this);
-        }
-        else {
-            // TODO: is executed but does not write empty string which acquire/release
-            flog::debug("device {0} is not valid", device.serial());
-            config.conf[DEVICE_FIELD] = "";
-            config.save();
-        }
+        // Discovery can block for a long time (e.g. while UHD uploads firmware to a
+        // B2xx), so it runs in the background to not stall the application startup.
+        startDiscovery();
 
         sigpath::sourceManager.registerSource("UHD", &sourceHandler);
     }
@@ -109,10 +97,12 @@ private:
     // SourceHandler
     static void menuHandler(void* ctx) {
         UHDSourceModule* _this = (UHDSourceModule*)ctx;
+        _this->applyDiscovery(false);
         const float menuWidth = ImGui::GetContentRegionAvail().x;
         const std::string concatenatedDeviceList = _this->getDeviceListString();
 
-        if (_this->receiving) { style::beginDisabled(); }
+        const bool searching = _this->discovery != nullptr;
+        if (_this->receiving || searching) { style::beginDisabled(); }
 
         const std::string deviceName(_this->devices.at(_this->deviceIndex).serial());
 
@@ -133,7 +123,11 @@ private:
 
         const bool validDeviceOpen = _this->uhdDevice && _this->uhdDevice->isOpen();
 
-        if (_this->receiving) { style::endDisabled(); }
+        if (_this->receiving || searching) { style::endDisabled(); }
+
+        if (searching) {
+            ImGui::TextUnformatted("Searching for devices...");
+        }
 
         if (!validDeviceOpen) {
             _this->sampleRateIndex = 0;
@@ -219,6 +213,7 @@ private:
     static void startHandler(void* ctx) {
         flog::debug("UHDSourceModule::startHandler");
         UHDSourceModule* _this = (UHDSourceModule*)ctx;
+        _this->applyDiscovery(true);
 
         if (_this->uhdDevice) {
             _this->uhdDevice->startReceiving(_this->stream);
@@ -239,6 +234,7 @@ private:
     static void tuneHandler(double freq, void* ctx) {
         flog::debug("UHDSourceModule::tuneHandler: freq = {0}", freq);
         UHDSourceModule* _this = (UHDSourceModule*)ctx;
+        _this->applyDiscovery(false);
         if (_this->uhdDevice) {
             _this->uhdDevice->setCenterFrequency(freq);
         }
@@ -254,7 +250,14 @@ private:
         }
 
         _this->uhdDevice = std::make_unique<UHDDevice>(_this->devices.at(_this->deviceIndex));
-        _this->uhdDevice->open();
+        try {
+            _this->uhdDevice->open();
+        }
+        catch (const std::exception& e) {
+            flog::error("could not open device with serial {0}: {1}", _this->devices.at(_this->deviceIndex).serial(), e.what());
+            _this->uhdDevice = nullptr;
+            return;
+        }
         if (!_this->uhdDevice->isOpen()) {
             flog::error("could not open device with serial {0}", _this->devices.at(_this->deviceIndex).serial());
             _this->uhdDevice = nullptr;
@@ -292,12 +295,81 @@ private:
         flog::debug("devie opened: index = {0}, serial = {1}", _this->deviceIndex, _this->devices.at(_this->deviceIndex).serial());
     }
 
+    struct Discovery {
+        std::mutex mutex;
+        std::condition_variable cv;
+        bool done = false;
+        uhd::device_addrs_t addrs;
+    };
+
+    static uhd::device_addrs_t queryUHDDevices() {
+        try {
+            return uhd::device::find(append_findall(uhd::device_addr_t("")));
+        }
+        catch (const std::exception& e) {
+            flog::error("UHD device discovery failed: {0}", e.what());
+            return {};
+        }
+    }
+
+    // The thread is detached and only owns the shared state, because a stuck USB
+    // transfer inside UHD can't be interrupted and must not block shutdown.
+    void startDiscovery() {
+        auto state = std::make_shared<Discovery>();
+        discovery = state;
+        std::thread([state]() {
+            uhd::device_addrs_t addrs = queryUHDDevices();
+            {
+                std::lock_guard<std::mutex> lock(state->mutex);
+                state->addrs = std::move(addrs);
+                state->done = true;
+            }
+            state->cv.notify_all();
+        }).detach();
+    }
+
+    // Takes over the result of the background discovery. With wait set, blocks until it is available.
+    void applyDiscovery(bool wait) {
+        if (!discovery) { return; }
+
+        uhd::device_addrs_t addrs;
+        {
+            std::unique_lock<std::mutex> lock(discovery->mutex);
+            if (wait) {
+                discovery->cv.wait(lock, [&]() { return discovery->done; });
+            }
+            if (!discovery->done) { return; }
+            addrs = std::move(discovery->addrs);
+        }
+        discovery = nullptr;
+
+        setDevices(addrs);
+
+        config.acquire();
+        const std::string lastUsedDevice = config.conf[DEVICE_FIELD];
+        config.release();
+
+        const Device& device = devices.getDeviceBySerial(lastUsedDevice);
+        if (device.isValid()) {
+            flog::debug("device {0} is valid", device.serial());
+            deviceIndex = devices.getDeviceIndexBySerial(device.serial());
+            openUHDDevice(this);
+        }
+        else {
+            flog::debug("device {0} is not valid", device.serial());
+            config.acquire();
+            config.conf[DEVICE_FIELD] = "";
+            config.release(true);
+        }
+    }
+
     void findUHDDevices() {
         flog::debug("UHDSourceModule::findUHDDevices");
+        setDevices(queryUHDDevices());
+    }
 
+    void setDevices(const uhd::device_addrs_t& device_addrs) {
         devices.clear();
-        const uhd::device_addr_t args("");
-        uhd::device_addrs_t device_addrs = uhd::device::find(append_findall(args));
         if (device_addrs.empty()) {
             flog::info("No UHD Devices Found");
         }
@@ -404,6 +476,7 @@ private:
     dsp::stream<dsp::complex_t> stream;
     SourceManager::SourceHandler sourceHandler;
     Devices devices;
+    std::shared_ptr<Discovery> discovery; // set while the initial discovery is pending
 
     static const std::string ANTENNA_INDEX_FIELD;
     static const std::string RX_GAIN_FIELD;
